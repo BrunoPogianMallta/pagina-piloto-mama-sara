@@ -4,7 +4,7 @@ var WA='5541991397148',reduce=matchMedia('(prefers-reduced-motion: reduce)').mat
 
 
 /* ---------- Black Friday 2026: 22 a 29/11, horário de Brasília ---------- */
-var regularPrices={'box-completa':39700,agenda:24500,deck:11900,ritual:7500,'ritual-completo':17900};
+var regularPrices={'box-completa':39700,agenda:24900,deck:11900,ritual:11900,'ritual-completo':14450};
 var blackPrices={'box-completa':36500,agenda:21000,deck:8990};
 var brl=function(cents){return(cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
 var lastBlackState;
