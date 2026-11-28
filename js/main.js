@@ -120,7 +120,7 @@ sessionStorage.setItem('ms_utm',JSON.stringify(UTM))}catch(e){}
 $$('a[href*="pay.kiwify.com.br"]').forEach(function(a){try{var u=new URL(a.href);Object.keys(UTM).forEach(function(k){if(k!=='ref')u.searchParams.set(k,UTM[k])});a.href=u.href}catch(e){}});
 
 /* ---------- Eventos ---------- */
-function track(n,p){p=p||{};try{if(window.plausible)plausible(n,{props:p});if(window.umami&&umami.track)umami.track(n,p);if(window.gtag)gtag('event',n,p)}catch(e){}}
+function track(n,p){p=p||{};try{if(window.MSConsent&&!window.MSConsent.get().analytics)return;if(window.plausible)plausible(n,{props:p});if(window.umami&&umami.track)umami.track(n,p);if(window.gtag)gtag('event',n,p)}catch(e){}}
 function where(el){var s=el.closest('header,footer,.sticky,.wa-fab,.hero,.final-cta,#produtos,.contact,.modal-ov,.guarantee');return s?(s.id||s.className.split(' ')[0]||s.tagName.toLowerCase()):'page'}
 document.addEventListener('click',function(e){var a=e.target.closest('a[href],[data-order]');if(!a)return;var h=a.getAttribute('href')||'',l=where(a);
 if(a.hasAttribute('data-order'))track('order_open',{loc:l,product:a.dataset.slug});
