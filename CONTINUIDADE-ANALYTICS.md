@@ -297,3 +297,23 @@ As alterações foram gravadas no GitHub; ainda não há confirmação de que o 
 Se os endpoints auxiliares responderem com erro HTTP da aplicação, isso já não será bloqueio CSP; registrar status e resposta para diagnóstico separado.
 
 **Status:** código e política atualizados; funcionamento ponta a ponta ainda depende do deploy e dos testes reais de Network/GA4.
+
+
+## Complemento — 28/11/2026: ordem de consentimento e CSP do GA4
+
+Durante a revisão adicional do código, foram identificados dois ajustes de sequência:
+
+- GA4: o estado `analytics_storage: granted` agora é enfileirado depois do default denied e antes de `gtag('config')`. Assim, o `page_view` automático não é configurado antes da atualização de consentimento.
+- Meta Pixel: `fbq('consent', 'grant')` agora é enfileirado antes de `fbq('init')` e `fbq('track', 'PageView')`.
+
+A CSP também foi complementada seguindo a orientação oficial do Google para GA4: domínios de coleta Google Analytics/Analytics e Google Tag Manager nas diretivas `connect-src` e `img-src`, além de origem de script do Google Tag Manager. Os hosts já liberados para Meta e o endpoint regional AWS/Cloud Run foram preservados.
+
+### Commits complementares
+- `bae6dee13ad9366ac9f19a1fd561123c24b85d47` — CSP alinhada aos endpoints documentados para GA4.
+- `80ef5b7a3c0f314a82700814030564464f82277f` — nova versão de cache do analytics.js: `20261128-consent-order-v3`.
+- `cd2b7013d4fb90287bc657ee5456a2e5e92cf174` — ordem de consentimento antes dos eventos iniciais.
+
+Referência técnica: documentação oficial Google para CSP e Google Analytics 4: https://developers.google.com/tag-platform/security/guides/csp?hl=pt-BR
+
+### Situação
+Os arquivos do repositório foram atualizados. Não foi possível verificar a resposta HTTP/headers do domínio de produção por esta sessão; portanto deploy, ausência de bloqueios CSP e recepção no GA4/Meta continuam aguardando teste real em produção.
