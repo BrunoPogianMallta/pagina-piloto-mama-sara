@@ -446,3 +446,306 @@ Não foi encontrado conector Netlify disponível nesta sessão; portanto, não f
 Se o painel mostrar branch, diretório ou commit diferentes, corrigir a configuração de publicação antes de mexer novamente no código. Não fazer novo bump de versão nem alterar a CSP apenas para tentar contornar uma publicação desatualizada.
 
 **Estado:** provedor confirmado como Netlify; arquivos de configuração locais específicos da Netlify não foram encontrados; vínculo Git, branch de produção, diretório publicado e último commit implantado continuam pendentes de conferência no painel. Nenhum deploy foi acionado por esta sessão.
+
+
+---
+
+# Atualização — 28/11/2026: diagnóstico consolidado e handoff para resolução definitiva
+
+## Resumo executivo para a próxima IA
+
+O objetivo é concluir a validação de produção do GA4 e do Meta Pixel, corrigir a divergência entre o código publicado na Netlify e a branch `main`, e entregar uma integração estável, sem duplicidade e respeitando o consentimento do visitante.
+
+**Não tratar a integração como totalmente validada ainda.** Existem evidências reais de que ambos os sistemas já enviaram eventos, mas ainda falta comprovar que a versão atual do código está publicada e que os fluxos completos de consentimento funcionam nessa versão.
+
+### Identificadores fixos
+
+- Site: https://janaluzastrologia.com.br/
+- Repositório: https://github.com/BrunoPogianMallta/pagina-piloto-mama-sara
+- Branch esperada: `main`
+- Hospedagem: Netlify
+- GA4 Measurement ID: `G-K12JZ0CMZP`
+- GA4 stream ID: `16436177560`
+- Meta Pixel ID: `928346779861349`
+- Chave local de consentimento: `mamasara_consent_v1`
+
+## Estado real, separado por nível de evidência
+
+| Área | Evidência disponível | Estado |
+|---|---|---|
+| Meta Pixel | `fbevents.js` HTTP 200 e chamada `facebook.com/tr/` com `id=928346779861349`, `ev=PageView`, HTTP 200 | Evento enviado em teste |
+| Duplicidade do Pixel | Em teste isolado, Network limpo e uma recarga, foi observada uma única chamada `tr` PageView | Sem duplicidade naquele teste; não generalizar para todos os fluxos |
+| GA4 | Requisição `google-analytics.com/g/collect` com `tid=G-K12JZ0CMZP`, evento `page_view`, resposta HTTP 204 reportada em teste anterior | Coleta já observada |
+| Scripts GA4/Meta | `gtag/js?id=G-K12JZ0CMZP` e `fbevents.js` retornaram HTTP 200 em captura posterior | Downloads confirmados naquela captura |
+| GA4 após consentimento na versão publicada atual | Ainda falta repetir e registrar Network + Tempo real/DebugView após confirmar o deploy correto | Pendente |
+| Recusa e revogação | Implementação condiciona os scripts às permissões; faltam testes ponta a ponta em produção | Pendente |
+| Produção x GitHub | Referências e tamanhos de arquivos divergem | Divergência confirmada |
+| Deploy Netlify | Provedor confirmado; log indica publicação estática da raiz, mas não contém SHA do commit implantado | Commit efetivo pendente |
+
+**Interpretação:** não afirmar que Pixel ou Analytics estão quebrados. Também não afirmar que estão 100% aprovados. A conclusão precisa distinguir: script baixado, evento gerado, evento recebido pela plataforma e comportamento correto diante do consentimento.
+
+## Divergência de publicação — evidências mais recentes
+
+### GitHub `main`
+
+Consulta ao repositório retornou:
+
+- `index.html`: blob SHA `e81d8d09d4bd4b164d6701862371b12734b859f2`; tamanho informado pela API na consulta anterior: 37.649 bytes/caracteres aproximados (a listagem posterior da API indicou 38.071 bytes; não usar esses tamanhos como hash nem como prova isolada).
+- Referência esperada no HTML: `js/analytics.js?v=20261128-consent-order-v4`.
+- `js/analytics.js`: blob SHA `cbc49136fee2bf9d9591a41a43fbea3785947e4e`; conteúdo com aproximadamente 4.315 caracteres.
+- A implementação do GitHub separa configuração/fila local do estado de download remoto e possui lógica de retry para falha de carregamento.
+
+### Produção Netlify
+
+O usuário executou verificações no Console do próprio site:
+
+- Documento principal: HTTP 200.
+- URL: `https://janaluzastrologia.com.br/`.
+- Cabeçalho `server: Netlify`.
+- `cache-status: "Netlify Edge"; fwd=stale; fwd-status=200; stored`.
+- `x-nf-request-id: 01M8HYXY5F73KNESSY3AW2R1YG`.
+- HTML servido referencia `js/analytics.js?v=20261128-analytics-retry-v2`, enquanto o GitHub `main` referencia `consent-order-v4`.
+- Arquivo de produção `/js/analytics.js`: HTTP 200, aproximadamente 3.891 caracteres.
+- Arquivo do GitHub: aproximadamente 4.315 caracteres.
+- O conteúdo servido em produção contém o GA4 ID correto, mas não contém a string `analytics-retry-v2` dentro do próprio arquivo; essa string está na query string da referência no HTML.
+- A comparação exata por hash dos bytes da produção com GitHub ainda não foi concluída. Uma tentativa de `fetch(raw.githubusercontent.com)` a partir da página foi bloqueada pela CSP; não repetir essa abordagem no Console do site.
+
+### Log de deploy fornecido pelo usuário
+
+- Netlify preparou `refs/heads/main`.
+- Node 22.17.1 / npm 10.9.2 / pnpm 10.13.1.
+- `No build steps found, continuing to publishing`.
+- `Starting to deploy site from '/'`.
+- `2 new file(s) to upload`.
+- `Site is live`.
+
+O log demonstra publicação estática da raiz, mas não identifica o SHA do commit efetivamente publicado, nem prova que o HTML servido corresponde ao HEAD atual de `main`. O cache Netlify Edge com `fwd=stale` é uma pista a investigar, não prova isolada da causa.
+
+### Próxima verificação prioritária na Netlify
+
+No projeto que atende `janaluzastrologia.com.br`, abrir o deploy de produção mais recente e registrar:
+
+1. Repositório conectado.
+2. Production branch.
+3. Commit SHA e mensagem do commit implantado.
+4. Horário do deploy e estado final Published.
+5. Base directory e Publish directory.
+6. Se o deploy publicado corresponde ao HEAD atual da branch `main`.
+
+O esperado é o repositório acima, branch `main`, e publicação da raiz estática. Não disparar novo deploy até confirmar a configuração e o commit. Se o deploy publicado for antigo, fazer deploy do commit correto e aguardar Published. Só usar Clear cache and deploy se houver evidência de cache persistente depois de publicar o commit correto.
+
+## O que não fazer
+
+- Não reescrever `analytics.js`, `consent.js` ou `_headers` antes de comparar a versão publicada com a versão do repositório.
+- Não trocar novamente query strings de cache como tentativa de corrigir um deploy desatualizado.
+- Não adicionar curingas amplos à CSP.
+- Não interpretar três entradas de script com cache como três eventos enviados.
+- Não interpretar a existência de `window.gtag` ou `window.fbq` como prova de que o script remoto carregou.
+- Não considerar HTTP 200 do script como prova de que o evento chegou ao GA4/Meta.
+- Não apagar a preferência de consentimento do usuário sem explicar que é um teste controlado; usar janela anônima ou perfil de teste.
+- Não afirmar conclusão com base apenas em uma captura parcial do Network.
+- Não fazer mudanças em produção sem identificar arquivo, causa, plano de teste e critério de rollback.
+
+## Plano de resolução e aceite
+
+### Fase 1 — estabelecer a versão efetivamente publicada
+
+1. Obter SHA do deploy publicado na Netlify.
+2. Comparar com o HEAD de `main`.
+3. Confirmar que o HTML de produção referencia `consent-order-v4`.
+4. Comparar conteúdo/hash de `index.html`, `js/analytics.js`, `js/consent.js` e `_headers` entre GitHub e produção usando um método que não dependa de `fetch` cross-origin bloqueado pela CSP. Pode-se baixar os arquivos em ambiente externo ao domínio, ou usar os recursos do provedor/CI.
+5. Se os arquivos divergirem, resolver primeiro a configuração/deploy/cache da Netlify. Não mascarar a divergência com novas alterações no código.
+
+### Fase 2 — auditoria estática do código
+
+Ler a versão exata que será publicada e verificar:
+
+- Ordem de carregamento: consentimento antes do analytics; confirmar que o estado já existe quando o analytics inicializa.
+- Default deny: GA4 e Meta não devem disparar eventos antes de consentimento explícito nas respectivas categorias.
+- GA4: `analytics_storage` default denied; update granted somente após autorização; configuração e `page_view` sem duplicidade; retry sem repetir configuração/eventos.
+- Meta: `fbq('consent','grant')` antes de `init`/PageView; sem PageView duplicado; revogação respeitada.
+- Mudanças de consentimento em tempo de execução.
+- Eventos de negócio em `js/main.js`: garantir que só sejam enviados ao destino autorizado e que não exista outro inicializador ou tag duplicada no HTML.
+- CSP: permissões mínimas necessárias, sem liberar domínios amplos desnecessariamente.
+- Confirmar se existem tags duplicadas via HTML, GTM, scripts injetados ou plugins. Não assumir que entradas em cache são duplicidade de eventos.
+
+### Fase 3 — testes controlados em produção
+
+Executar cada cenário separadamente, com DevTools > Network aberto, Disable cache marcado, lista limpa, Preserve log desmarcado, e registrar hora, consentimento e evidência.
+
+**Cenário A — visitante novo, antes de qualquer escolha**
+- Usar janela anônima ou perfil limpo.
+- Confirmar ausência de `gtag/js`, `fbevents.js`, `g/collect` e `facebook.com/tr` antes de consentimento, conforme a política de consentimento implementada.
+- Confirmar que o banner aparece e que nenhuma categoria opcional foi concedida implicitamente.
+
+**Cenário B — aceitar Analytics e Marketing**
+- Aceitar as duas categorias.
+- Confirmar download de `gtag/js?id=G-K12JZ0CMZP` com status de sucesso.
+- Confirmar requisição `google-analytics.com/g/collect` com `tid=G-K12JZ0CMZP` e `en=page_view`; verificar status/resposta.
+- Confirmar `fbevents.js` com status de sucesso.
+- Confirmar uma única chamada principal `facebook.com/tr/` com `id=928346779861349` e `ev=PageView`.
+- Verificar GA4 Tempo real/DebugView e Meta Events Manager/Test Events, quando disponíveis.
+- Fazer uma única navegação/reload por teste e distinguir PageView de outros eventos.
+
+**Cenário C — aceitar somente Analytics**
+- GA4 deve carregar e enviar page_view.
+- Meta Pixel não deve carregar nem enviar eventos de marketing.
+
+**Cenário D — aceitar somente Marketing**
+- Meta Pixel deve carregar e enviar PageView.
+- GA4 não deve carregar nem enviar eventos Analytics.
+
+**Cenário E — recusar opcionais**
+- Nenhum script/evento opcional deve ser carregado/enviado.
+- Essenciais e funcionamento do site devem continuar disponíveis.
+
+**Cenário F — revogar consentimento**
+- Após aceitar ambas, abrir preferências e revogar uma categoria.
+- Confirmar atualização de consentimento e que novos eventos da categoria revogada não são enviados.
+- Distinguir eventos já enviados antes da revogação de novos eventos posteriores.
+- Confirmar que reautorizar permite retomada sem duplicar inicialização ou PageView.
+
+**Cenário G — retry de rede**
+- Simular bloqueio/falha de rede de forma controlada em ambiente de teste, se possível.
+- Confirmar que a recuperação tenta carregar o script novamente sem repetir `gtag('config')`, `fbq('init')` ou PageView.
+- Não provocar falha artificial no site de clientes sem plano de rollback.
+
+### Fase 4 — auditoria de eventos e duplicidade
+
+- Inspecionar todos os requests `g/collect` e `facebook.com/tr/` individualmente.
+- Para GA4, conferir `tid`, `en`, `dl`, `cid` e parâmetros de consentimento quando presentes.
+- Para Meta, conferir `id`, `ev`, `dl`, timestamp e event_id quando aplicável.
+- Verificar se PageView automático do GA4 está sendo combinado com um PageView manual.
+- Verificar se há dois snippets de Pixel, GTM e integração direta simultaneamente.
+- Verificar duplicidade entre browser Pixel e Conversions API somente quando houver evidência e event_id apropriado.
+- Criar uma matriz de eventos esperados por ação do usuário e por categoria de consentimento.
+- Não desativar recursos de mensuração sem demonstrar que são duplicados ou incompatíveis.
+
+### Fase 5 — CSP e privacidade
+
+A CSP já recebeu alterações para endpoints auxiliares de mensuração. Revisar o arquivo efetivamente publicado, não apenas o arquivo em `main`.
+
+Origens mencionadas no histórico:
+- `https://mpc2-prod-29-is5qnl632q-uc.a.run.app`
+- `https://*.ecs.us-east-1.on.aws`
+- `https://www.googletagmanager.com`
+- `https://connect.facebook.net`
+- origens de coleta Google Analytics já descritas no histórico.
+
+O wildcard ECS foi adicionado em uma etapa anterior; avaliar se continua necessário e se pode ser substituído por host exato após identificar o hostname real. Não liberar `*.on.aws`, `*.a.run.app` nem outras famílias amplas. Distinguir erros CSP de erros HTTP da aplicação remota.
+
+## Entregáveis obrigatórios da próxima IA
+
+Ao concluir, produzir no próprio repositório:
+
+1. Este documento atualizado com data, evidências, commits, alterações e resultados dos testes.
+2. Uma tabela final com status **APROVADO / REPROVADO / NÃO TESTADO** para cada cenário.
+3. Lista de arquivos alterados e justificativa técnica por arquivo.
+4. SHA do commit implantado na Netlify e confirmação de que produção corresponde ao GitHub.
+5. Evidências de Network e dos painéis GA4/Meta, sem expor dados pessoais de visitantes.
+6. Procedimento de rollback.
+7. Conclusão clara sobre se GA4 e Meta Pixel estão recebendo os eventos esperados e se o consentimento está sendo respeitado.
+
+Não marcar como concluído se faltarem evidências de coleta na plataforma ou os cenários de consentimento. Se não houver acesso ao painel Netlify, GA4 ou Meta, declarar exatamente o que não foi possível validar e fornecer ao usuário o passo específico para obter a evidência faltante.
+
+---
+
+# PROMPT PROFISSIONAL PARA A PRÓXIMA IA
+
+Atue como **Engenheiro(a) Sênior de MarTech / Analytics Engineering**, especialista em Google Analytics 4, Google tag / Consent Mode v2, Meta Pixel, Meta Conversions API, JavaScript no navegador, Content Security Policy (CSP), DevTools, Netlify e auditoria de tracking em produção. Trabalhe com rigor de produção, privacidade, rastreabilidade e prevenção de duplicidade.
+
+Você está assumindo a auditoria do site **Jana Luz Astrologia**: https://janaluzastrologia.com.br/
+
+Repositório: https://github.com/BrunoPogianMallta/pagina-piloto-mama-sara  
+Branch: `main`  
+Hospedagem: Netlify  
+GA4: `G-K12JZ0CMZP`  
+Fluxo GA4: `16436177560`  
+Meta Pixel: `928346779861349`
+
+**Sua missão é resolver a integração de ponta a ponta, não apenas fazer os scripts aparecerem como carregados.** O resultado deve provar que os eventos corretos chegam às plataformas, sem duplicidade, e somente conforme o consentimento do visitante.
+
+## Contexto técnico obrigatório
+
+Leia integralmente este arquivo antes de qualquer ação: `CONTINUIDADE-ANALYTICS.md`.
+
+Leia também, na branch `main`, pelo menos:
+- `index.html`
+- `js/consent.js`
+- `js/analytics.js`
+- `js/main.js`
+- `js/boot.js`
+- `_headers`
+- `politicas.html`
+- `README.md`
+- `CHANGELOG.md`
+
+Não presuma que o código do GitHub é o mesmo código em produção.
+
+Há uma divergência já observada:
+- Produção Netlify entregou HTML referenciando `analytics.js?v=20261128-analytics-retry-v2`.
+- GitHub `main` contém referência `analytics.js?v=20261128-consent-order-v4`.
+- O arquivo de analytics de produção foi reportado com cerca de 3.891 caracteres; o do GitHub, cerca de 4.315.
+- O documento de produção respondeu HTTP 200 e apresentou `server: Netlify`; o cabeçalho `cache-status` indicou `fwd=stale`.
+- O log de deploy fornecido indicou publicação estática da raiz, mas não mostrou o SHA do commit implantado.
+
+Resolva essa divergência primeiro. Consulte o painel/histórico de deploy Netlify, identifique repositório, branch, diretório de publicação, commit SHA, horário e estado Published. O objetivo esperado é que a produção corresponda ao HEAD correto de `main`. Não faça deploy às cegas nem altere o código para esconder a divergência.
+
+## Evidências existentes — não as descarte nem as superestime
+
+- Meta Pixel já produziu chamada `facebook.com/tr/` com Pixel ID correto, evento `PageView` e HTTP 200.
+- Em um teste isolado com Network limpo e uma recarga foi observada uma única chamada PageView do Pixel.
+- GA4 já produziu chamada `google-analytics.com/g/collect` com `tid=G-K12JZ0CMZP`, evento `page_view` e HTTP 204, conforme teste anterior relatado.
+- Em captura posterior, `gtag/js?id=G-K12JZ0CMZP` e `fbevents.js` retornaram HTTP 200.
+- Três entradas de scripts no Network, incluindo entradas em cache, não provam três eventos.
+- `window.gtag` e `window.fbq` podem ser funções de fila local; não provam download remoto nem coleta.
+- Ainda faltam os testes completos por categoria de consentimento, confirmação de eventos no GA4/Meta e correspondência exata entre produção e GitHub.
+
+## Regras de execução
+
+1. Comece com diagnóstico somente leitura. Não altere arquivos até compreender a divergência e mapear a inicialização inteira.
+2. Não presuma a causa. Diferencie cache do navegador, Netlify Edge, deploy incorreto, branch errada, diretório de publicação e arquivo diferente.
+3. Compare os arquivos reais servidos em produção com os blobs da branch `main`. Use hashes quando possível; se não for possível, explique o método e a limitação.
+4. Faça busca por todos os pontos de inicialização de GA4/Pixel/GTM. Procure tags duplicadas no HTML, scripts locais, GTM, scripts remotos e integrações de terceiros.
+5. Revise consentimento desde o estado inicial até concessão, recusa e revogação. O padrão para categorias opcionais deve ser negar até escolha explícita, conforme a implementação e a legislação aplicável.
+6. Não envie dados pessoais, e-mails, telefones, nomes, conteúdo de pedidos ou outros dados identificáveis aos parâmetros de analytics. Revise URLs e parâmetros de eventos para evitar PII.
+7. Não amplie CSP com curingas amplos para remover avisos. Identifique o iniciador, host e finalidade; autorize somente origens estritamente necessárias e documentadas.
+8. Não desative consentimento, bloqueadores ou proteções de navegador para produzir um falso positivo.
+9. Não considere HTTP 200 de um script como comprovação de evento entregue. Exija request de coleta e, quando disponível, confirmação no painel de destino.
+10. Não marque como concluído o que não foi efetivamente testado.
+11. Faça mudanças pequenas, justificadas, revisáveis e com rollback. Preserve o funcionamento da landing page.
+12. Não invente resultados de acesso a painéis. Se não tiver acesso, solicite ao usuário a evidência mínima e dê instruções precisas para obtê-la.
+
+## Critérios técnicos de aceite
+
+A integração só será considerada resolvida quando:
+
+- Produção e GitHub estiverem sincronizados e o SHA implantado estiver documentado.
+- Visitante sem escolha não gerar eventos opcionais antes do consentimento.
+- Consentimento somente Analytics habilitar GA4 e manter Meta desabilitado.
+- Consentimento somente Marketing habilitar Meta e manter GA4 desabilitado.
+- Aceitar ambos habilitar ambos, com um único PageView por carregamento/navegação esperada.
+- Recusar opcionais manter ambos desabilitados.
+- Revogar uma categoria impedir novos eventos daquela categoria.
+- Retry de rede não repetir configuração, inicialização ou eventos.
+- Eventos GA4 aparecerem no Network e no Tempo real/DebugView.
+- Eventos Meta aparecerem no Network e no Events Manager/Test Events, quando disponível.
+- Não existir duplicidade causada por snippets repetidos, GTM + tag direta ou PageView automático + manual.
+- CSP permanecer restritiva e funcional.
+- Não haver vazamento de PII para plataformas de mensuração.
+
+## Forma de trabalho e comunicação com o usuário
+
+Trabalhe em etapas e apresente:
+1. Diagnóstico com evidências.
+2. Causa raiz comprovada ou hipóteses claramente classificadas.
+3. Plano de correção antes de editar.
+4. Alterações e commits executados.
+5. Testes com resultado observável.
+6. Estado final e pendências externas.
+
+O usuário prefere instruções práticas, claras e sequenciais. Não peça para ele repetir informações que já estão neste documento. Quando precisar de uma ação manual no painel Netlify, GA4 ou Meta, explique exatamente onde clicar e qual dado copiar. Evite enviar vários comandos de Console de uma vez; peça uma etapa, aguarde o resultado e então prossiga.
+
+**Atualize este mesmo arquivo `CONTINUIDADE-ANALYTICS.md` ao final de cada etapa relevante**, preservando o histórico anterior. Registre data, evidência, decisão, arquivos alterados, commit SHA, deploy e resultado. Nunca apague o histórico para substituí-lo por um resumo.
+
+**Prioridade absoluta agora:** confirmar o commit efetivamente publicado na Netlify e fazer a produção servir exatamente a versão auditada do GitHub; depois executar a matriz completa de consentimento e provar a chegada dos eventos no GA4 e Meta. Não encerre com a frase genérica “os scripts carregam”. A entrega é tracking correto, sem duplicidade, com consentimento respeitado e evidência verificável.
