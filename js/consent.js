@@ -30,7 +30,19 @@
   function render(forceSettings) {
     var old = document.getElementById('ms-consent');
     if (old) old.remove();
-    if (localStorage.getItem(KEY) && !forceSettings) return;
+    var launcher = document.getElementById('ms-consent-launch');
+    if (!launcher) {
+      launcher = document.createElement('button');
+      launcher.id = 'ms-consent-launch';
+      launcher.type = 'button';
+      launcher.textContent = 'Preferências de cookies';
+      launcher.addEventListener('click', function () { render(true); });
+      document.body.appendChild(launcher);
+    }
+    var hasSavedChoice = false;
+    try { hasSavedChoice = !!localStorage.getItem(KEY); } catch (e) {}
+    launcher.hidden = !hasSavedChoice;
+    if (hasSavedChoice && !forceSettings) return;
 
     var panel = document.createElement('section');
     panel.id = 'ms-consent';
@@ -76,7 +88,7 @@
       launcher.addEventListener('click', function () { render(true); });
       document.body.appendChild(launcher);
     }
-    launcher.hidden = !localStorage.getItem(KEY);
+
   }
 
   function init() { render(); }
