@@ -458,16 +458,46 @@ body.bf-active .prod-feat .acts .btn-m:hover{
   body.bf-active .bf-card-savings{gap:8px}
 }
 
-
-/* Privacy consent panel */
-#ms-consent{position:fixed;z-index:99999;left:16px;right:16px;bottom:16px;font:14px/1.5 system-ui,-apple-system,sans-serif;color:#29231f}
-#ms-consent .ms-consent-card{max-width:760px;margin:auto;padding:18px 20px;background:#fff;border:1px solid #e8ddd5;border-radius:14px;box-shadow:0 8px 36px #24170f2b}
-#ms-consent strong{display:block;font-size:16px;margin-bottom:5px}
-#ms-consent p{margin:0 0 12px;color:#554b45}
-#ms-consent a{color:#8a452b}
-#ms-consent .ms-consent-actions,#ms-consent .ms-consent-settings{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#ms-consent .ms-consent-settings{margin-top:14px;padding-top:12px;border-top:1px solid #eee}
-#ms-consent button{border:1px solid #a34f2b;border-radius:7px;padding:9px 13px;background:#fff;color:#71381f;font:inherit;cursor:pointer}
-#ms-consent button[data-choice="accept"],#ms-consent [data-choice="save"]{background:#a34f2b;color:#fff}
-#ms-consent-launch{position:fixed;z-index:9998;left:12px;bottom:12px;border:1px solid #a34f2b;border-radius:20px;padding:7px 11px;background:#fff;color:#71381f;font:12px system-ui;cursor:pointer}
-@media(max-width:560px){#ms-consent{left:8px;right:8px;bottom:8px}#ms-consent .ms-consent-card{padding:14px}#ms-consent .ms-consent-actions button{flex:1}#ms-consent .ms-consent-settings{align-items:flex-start;flex-direction:column}}
+/* ===== Consentimento Mama Sara — camada visual ===== */
+#ms-consent{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;font-family:Inter,system-ui,sans-serif;color:var(--ink,#2A1F18)}
+#ms-consent[hidden]{display:none}
+#ms-consent .ms-consent-backdrop{position:absolute;inset:0;background:rgba(34,25,20,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:msConsentFade .22s ease-out}
+#ms-consent .ms-consent-card{position:relative;width:min(100%,560px);max-height:min(88svh,760px);overflow:auto;margin:0;padding:clamp(24px,4vw,38px);background:#FFFCF8;border:1px solid rgba(163,79,43,.18);border-radius:22px;box-shadow:0 28px 90px rgba(24,17,13,.3);animation:msConsentRise .32s cubic-bezier(.2,.8,.2,1)}
+#ms-consent .ms-consent-brand{display:flex;align-items:center;gap:10px;color:#A34F2B;font-family:'Cormorant Garamond',Georgia,serif;font-size:19px;font-weight:700;letter-spacing:.08em}
+#ms-consent .ms-consent-brand i{display:block;margin-top:-3px;color:#78685E;font:italic 11px Inter,system-ui,sans-serif;letter-spacing:0}
+#ms-consent .ms-consent-mark{display:grid;place-items:center;width:36px;height:36px;border:1px solid rgba(163,79,43,.3);border-radius:50%;font-size:20px}
+#ms-consent .ms-consent-eyebrow{margin:25px 0 5px;color:#8A6A3B;font-size:10px;font-weight:700;letter-spacing:.18em}
+#ms-consent h2{margin:0 0 10px;color:#2A1F18;font:600 clamp(28px,5vw,36px)/1.12 'Cormorant Garamond',Georgia,serif}
+#ms-consent .ms-consent-copy{margin:0;color:#65564D;font-size:13px;line-height:1.75}
+#ms-consent .ms-consent-policy{display:inline-flex;gap:7px;align-items:center;margin-top:12px;color:#934727;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#ms-consent .ms-consent-options{display:grid;gap:0;margin-top:23px;border-top:1px solid #EDE3DA}
+#ms-consent .ms-consent-option{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:67px;padding:12px 2px;border-bottom:1px solid #EDE3DA;cursor:pointer}
+#ms-consent .ms-consent-option span:first-child{display:grid;gap:2px}
+#ms-consent .ms-consent-option b{color:#382B23;font-size:13px;font-weight:650}
+#ms-consent .ms-consent-option small{color:#82746A;font-size:11px;line-height:1.45}
+#ms-consent .ms-consent-always{flex:none;color:#52633A;font-size:10px;font-weight:700}
+#ms-consent .ms-consent-option input{width:19px;height:19px;flex:none;accent-color:#4A5C32;cursor:pointer}
+#ms-consent .ms-consent-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:22px}
+#ms-consent .ms-consent-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:45px;padding:10px 14px;border:1px solid #A34F2B;border-radius:999px;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+#ms-consent .ms-consent-actions button:hover{transform:translateY(-1px)}
+#ms-consent .ms-consent-reject{background:transparent;color:#854326}
+#ms-consent .ms-consent-save{background:#F2E9DF;color:#583A2B;border-color:#E2D3C5!important}
+#ms-consent .ms-consent-accept{grid-column:1/-1;background:#4A5C32;color:#fff;border-color:#4A5C32!important;box-shadow:0 5px 14px rgba(74,92,50,.2)}
+#ms-consent .ms-consent-accept:hover{background:#3B4A28}
+#ms-consent .ms-consent-footnote{margin:14px 0 0;color:#988A80;text-align:center;font-size:10px}
+#ms-consent-launch{position:fixed;z-index:9998;left:18px;bottom:18px;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid rgba(163,79,43,.28);border-radius:999px;background:#FFFCF8;color:#754126;box-shadow:0 4px 18px rgba(42,31,24,.12);font:600 11px Inter,system-ui,sans-serif;cursor:pointer}
+#ms-consent-launch[hidden]{display:none}
+#ms-consent-launch:hover{background:#F3EDE4}
+@keyframes msConsentFade{from{opacity:0}to{opacity:1}}
+@keyframes msConsentRise{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){
+ #ms-consent{padding:12px;align-items:end}
+ #ms-consent .ms-consent-card{width:100%;max-height:90svh;padding:23px 20px 19px;border-radius:20px}
+ #ms-consent .ms-consent-eyebrow{margin-top:19px}
+ #ms-consent .ms-consent-option{min-height:62px}
+ #ms-consent .ms-consent-actions{grid-template-columns:1fr 1fr;gap:8px}
+ #ms-consent .ms-consent-actions button{min-height:44px;padding:9px 8px;font-size:11px}
+ #ms-consent .ms-consent-accept{grid-column:1/-1;grid-row:1}
+ #ms-consent-launch{left:12px;bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){#ms-consent .ms-consent-backdrop,#ms-consent .ms-consent-card{animation:none}#ms-consent .ms-consent-actions button{transition:none}}
