@@ -30,6 +30,8 @@
   function render(forceSettings) {
     var old = document.getElementById('ms-consent');
     if (old) old.remove();
+    if (localStorage.getItem(KEY) && !forceSettings) return;
+
     var panel = document.createElement('section');
     panel.id = 'ms-consent';
     panel.setAttribute('aria-label', 'Preferências de privacidade');
