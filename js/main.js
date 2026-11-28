@@ -65,10 +65,10 @@ function refreshProductPrices(){
       if(savings)savings.remove();
     }
   });
-  $('[data-order][data-slug]').forEach(function(button){
+  $$('[data-order][data-slug]').forEach(function(button){
     if(Object.prototype.hasOwnProperty.call(prices,button.dataset.slug))button.dataset.price=prices[button.dataset.slug];
   });
-  $('.prod-card .acts button[data-order],.prod-feat .acts button[data-order]').forEach(function(button){
+  $$('.prod-card .acts button[data-order],.prod-feat .acts button[data-order]').forEach(function(button){
     var slug=button.dataset.slug;
     if(!Object.prototype.hasOwnProperty.call(blackPrices,slug))return;
     if(!button.dataset.regularText)button.dataset.regularText=button.textContent.trim();
