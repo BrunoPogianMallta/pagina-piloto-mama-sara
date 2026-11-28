@@ -327,3 +327,51 @@ Os arquivos do repositório foram atualizados. Não foi possível verificar a re
 - Commit de cache: `969fa7750c9b68251a7b07d34389d1f9da559a02`.
 
 A validação ponta a ponta continua pendente de deploy e de evidências do navegador e dos painéis GA4/Meta.
+
+
+## Atualização — 28/11/2026: evidência de carregamento e divergência entre produção e repositório
+
+### Resultado informado pelo usuário no DevTools
+
+Após o consentimento, foram observadas as seguintes entradas no Network:
+
+- `gtag/js?id=G-K12JZ0CMZP`: três entradas, todas com HTTP 200; uma transferência de 184 kB e duas entradas em disk cache.
+- `fbevents.js`: três entradas, todas com HTTP 200; uma transferência de 99,0 kB e duas entradas em disk cache.
+- `facebook.com/tr/`: três entradas listadas; duas com HTTP 200 e uma ainda como Pending no momento da captura.
+- Estado do Console: `gtag: 'function'`, `fbq: 'function'`, `dataLayer: true`, `pixelQueue: 0`. O objeto de consentimento foi retornado, mas seus valores não foram expandidos no trecho compartilhado.
+
+### Interpretação
+
+- HTTP 200 confirma que as respostas dos arquivos de script foram bem-sucedidas.
+- As entradas em disk cache não significam, isoladamente, que três PageViews ou três eventos GA4 foram enviados.
+- A existência de três linhas `facebook.com/tr/` exige conferir os parâmetros `ev`, `id`, `dl` e o status final de cada requisição. A terceira linha Pending pode ser apenas uma requisição ainda aberta no instante da captura.
+- `pixelQueue: 0` não é prova de sucesso nem de falha do Pixel: a fila pode já ter sido processada, e a propriedade da fila não substitui a inspeção da requisição de evento.
+- O resultado compartilhado ainda não inclui a requisição `google-analytics.com/g/collect`, portanto não comprova o envio de `page_view` ao GA4.
+
+### Divergência crítica identificada ao inspecionar a branch main
+
+O `index.html` atualmente salvo em `main` contém uma única referência local ao analytics:
+
+```html
+<script src="js/consent.js" defer></script>
+<script src="js/analytics.js?v=20261128-consent-order-v4" defer></script>
+```
+
+Entretanto, o Network informado pelo usuário mostra o iniciador:
+
+`analytics.js?v=20261128-analytics-retry-v2`
+
+Isso indica que o navegador recebeu uma versão anterior do HTML/script ou que a publicação ainda não incorporou os commits mais recentes. Não é possível concluir apenas com essa captura se a causa é deploy pendente, cache de HTML/CDN ou uma publicação servida de outra origem.
+
+O repositório foi consultado na branch `main`; o arquivo atual `index.html` tem blob SHA `e81d8d09d4bd4b164d6701862371b12734b859f2`, e `js/analytics.js` tem blob SHA `cbc49136fee2bf9d9591a41a43fbea3785947e4e`. O script atual possui somente uma referência local no HTML. O carregador GA4 usa `loadRemoteScript`; o Pixel usa o snippet que injeta `fbevents.js` e possui um caminho de retry separado quando o carregamento falha.
+
+### Próximas verificações — não alterar o código ainda
+
+1. Abrir o domínio em janela anônima, com DevTools > Network, Disable cache marcado e Preserve log desmarcado.
+2. Limpar a lista, navegar uma única vez para a página e verificar no documento principal (tipo Doc) o HTML efetivamente recebido e a versão do `analytics.js` referenciada.
+3. Se ainda aparecer `analytics-retry-v2`, verificar cache/CDN ou publicação: o HTML de produção não está refletindo o `index.html` atual de `main`.
+4. Quando aparecer `consent-order-v4`, filtrar `collect` e confirmar o evento GA4, com `tid=G-K12JZ0CMZP`, `en=page_view` e status final.
+5. Filtrar `facebook.com/tr` e abrir individualmente cada linha para comparar `id=928346779861349`, `ev=PageView`, URL da página e status final. Determinar se as três linhas representam eventos distintos, repetição de PageView ou requisições de outra navegação.
+6. Confirmar no GA4 Tempo real/DebugView a chegada do `page_view`.
+
+**Estado:** os arquivos remotos do GA4 e Meta Pixel carregaram com HTTP 200 na captura do usuário. A coleta GA4 ainda não foi comprovada nesta captura; a quantidade de chamadas do Pixel ainda precisa ser discriminada; e há uma divergência entre a versão de analytics referenciada no Network (`retry-v2`) e a versão atual do repositório (`consent-order-v4`). Nenhuma alteração de código foi feita nesta etapa.
