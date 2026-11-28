@@ -375,3 +375,35 @@ O repositório foi consultado na branch `main`; o arquivo atual `index.html` tem
 6. Confirmar no GA4 Tempo real/DebugView a chegada do `page_view`.
 
 **Estado:** os arquivos remotos do GA4 e Meta Pixel carregaram com HTTP 200 na captura do usuário. A coleta GA4 ainda não foi comprovada nesta captura; a quantidade de chamadas do Pixel ainda precisa ser discriminada; e há uma divergência entre a versão de analytics referenciada no Network (`retry-v2`) e a versão atual do repositório (`consent-order-v4`). Nenhuma alteração de código foi feita nesta etapa.
+
+
+## Complemento — 28/11/2026: publicação ainda servindo retry-v2
+
+O usuário confirmou que o HTML de produção (Response do documento principal) contém:
+
+```
+v = 20261128-analytics-retry-v2
+```
+
+A versão esperada no `index.html` de `main` é `20261128-consent-order-v4`.
+
+### Inspeção do repositório
+
+- A branch `main` contém o HTML com a referência `consent-order-v4`.
+- O diretório raiz é um site estático (HTML, CSS, JS), com `_headers` e `_redirects`.
+- Não foi encontrado diretório `.github/workflows` nem arquivo de workflow de deploy no diretório raiz.
+- O README não documenta o provedor nem o procedimento de publicação.
+- A consulta à página de configurações de GitHub Pages não foi autorizada/resolvida pelo conector; portanto, não foi possível confirmar por essa via o provedor, a branch/pasta de origem ou o status do deploy.
+- O compare da branch `main` com o commit `969fa7750c9b68251a7b07d34389d1f9da559a02` mostrou somente dois commits à frente, ambos de documentação; a alteração do HTML para `consent-order-v4` já estava incluída no commit-base informado.
+
+### Diagnóstico
+
+A discrepância está entre o conteúdo publicado e o conteúdo atual de `main`. Isso é compatível com deploy não executado/concluído ou com publicação/cache servindo uma versão anterior. Ainda não há evidência suficiente para atribuir a causa a um provedor específico nem para afirmar que seja apenas cache do navegador.
+
+Não foi feita nova alteração em `index.html`, `js/analytics.js` ou `_headers`: trocar novamente a query string no GitHub não corrigiria um deploy que não publica a branch atual.
+
+### Próximo passo operacional
+
+Identificar o mecanismo que publica o domínio. Conferir no painel do provedor conectado ao domínio qual repositório, branch e diretório de publicação estão configurados e qual foi o último deploy concluído. O deploy precisa publicar a raiz da branch `main` contendo o `index.html` atual. Depois, validar novamente o Response do documento principal e confirmar `analytics.js?v=20261128-consent-order-v4`.
+
+**Estado:** divergência de publicação confirmada pelo usuário; branch `main` contém a versão esperada; provedor e deploy efetivo ainda não identificados nesta sessão. A validação GA4/Meta segue pendente até a versão atual estar servida em produção.
