@@ -317,3 +317,13 @@ Referência técnica: documentação oficial Google para CSP e Google Analytics 
 
 ### Situação
 Os arquivos do repositório foram atualizados. Não foi possível verificar a resposta HTTP/headers do domínio de produção por esta sessão; portanto deploy, ausência de bloqueios CSP e recepção no GA4/Meta continuam aguardando teste real em produção.
+
+
+### Ajuste final da fila do Pixel — 28/11/2026
+
+- Mantido `fbq.loaded = true` no stub de fila, conforme o snippet padrão do Meta Pixel; esse sinal indica que a função de fila está pronta, não que o download remoto terminou.
+- A URL do script foi versionada como `analytics.js?v=20261128-consent-order-v4` para evitar cache da versão anterior.
+- Commit do ajuste de fila: `167617d3cfc6d89003e48c3075a7fe8bcfa161ad`.
+- Commit de cache: `969fa7750c9b68251a7b07d34389d1f9da559a02`.
+
+A validação ponta a ponta continua pendente de deploy e de evidências do navegador e dos painéis GA4/Meta.
