@@ -82,7 +82,7 @@
       };
       if (!f._fbq) f._fbq = n;
       n.push = n;
-      n.loaded = false;
+      n.loaded = true;
       n.version = '2.0';
       n.queue = [];
       t = b.createElement(e);
