@@ -407,3 +407,42 @@ Não foi feita nova alteração em `index.html`, `js/analytics.js` ou `_headers`
 Identificar o mecanismo que publica o domínio. Conferir no painel do provedor conectado ao domínio qual repositório, branch e diretório de publicação estão configurados e qual foi o último deploy concluído. O deploy precisa publicar a raiz da branch `main` contendo o `index.html` atual. Depois, validar novamente o Response do documento principal e confirmar `analytics.js?v=20261128-consent-order-v4`.
 
 **Estado:** divergência de publicação confirmada pelo usuário; branch `main` contém a versão esperada; provedor e deploy efetivo ainda não identificados nesta sessão. A validação GA4/Meta segue pendente até a versão atual estar servida em produção.
+
+
+## Complemento — 28/11/2026: provedor de hospedagem identificado (Netlify)
+
+O usuário confirmou que o site está hospedado na **Netlify**.
+
+### Inspeção adicional do repositório
+
+Foram consultados os seguintes caminhos na branch `main`:
+
+- `netlify.toml`: não encontrado (HTTP 404).
+- `.netlify/state.json`: não encontrado (HTTP 404).
+- `CNAME`: não encontrado (HTTP 404).
+- `.gitignore`: não encontrado (HTTP 404).
+- `.vscode/settings.json`: contém somente configuração da porta do Live Server local.
+- `_redirects` e `_headers`: presentes, com regras e cabeçalhos compatíveis com hospedagem estática; sua presença, isoladamente, não identifica a configuração do deploy.
+- `README.md`: não informa site Netlify, branch de produção, diretório de publicação ou comando de build.
+
+A ausência de `netlify.toml` e de `.netlify/state.json` não impede deploy contínuo configurado diretamente no painel da Netlify. O repositório não contém evidência suficiente para descobrir qual site Netlify está conectado, qual branch publica em produção ou qual foi o último deploy.
+
+### Diagnóstico atualizado
+
+A divergência permanece: o HTML de produção observado pelo usuário referencia `analytics-retry-v2`, enquanto o `index.html` de `main` referencia `consent-order-v4`. Com o provedor agora identificado, a hipótese operacional prioritária é conferir o vínculo Git e o histórico de deploy na Netlify. Ainda não há evidência para afirmar que o deploy falhou, que a branch configurada está errada ou que o problema é somente cache.
+
+Não foi encontrado conector Netlify disponível nesta sessão; portanto, não foi possível consultar ou disparar deploy pelo painel. Nenhum arquivo de tracking foi alterado nesta etapa.
+
+### Próximas ações no painel Netlify
+
+1. Abrir o projeto correspondente ao domínio `janaluzastrologia.com.br` no painel Netlify.
+2. Em **Project configuration / Build & deploy / Continuous deployment**, conferir o repositório conectado e a **Production branch**. O esperado é `BrunoPogianMallta/pagina-piloto-mama-sara`, branch `main`.
+3. Conferir **Base directory**, **Package directory** (se exibido) e **Publish directory**. Para este repositório estático, sem etapa de build identificada no README, a publicação esperada é a raiz do repositório; não presumir isso sem conferir o painel.
+4. Em **Deploys**, abrir o deploy de produção mais recente e verificar commit publicado, branch, horário e logs. Comparar o commit publicado com o HEAD atual de `main`.
+5. Se o deploy estiver associado à branch correta, mas o commit publicado for antigo, acionar **Trigger deploy → Deploy site** (sem limpar cache inicialmente) e aguardar o estado **Published**.
+6. Depois da publicação, abrir o site com DevTools > Network > Disable cache, recarregar e inspecionar o Response do documento principal. A referência esperada é `js/analytics.js?v=20261128-consent-order-v4`.
+7. Somente depois de confirmar o HTML atualizado, retomar os testes de `g/collect`, `facebook.com/tr/` e GA4 Tempo real/DebugView.
+
+Se o painel mostrar branch, diretório ou commit diferentes, corrigir a configuração de publicação antes de mexer novamente no código. Não fazer novo bump de versão nem alterar a CSP apenas para tentar contornar uma publicação desatualizada.
+
+**Estado:** provedor confirmado como Netlify; arquivos de configuração locais específicos da Netlify não foram encontrados; vínculo Git, branch de produção, diretório publicado e último commit implantado continuam pendentes de conferência no painel. Nenhum deploy foi acionado por esta sessão.
