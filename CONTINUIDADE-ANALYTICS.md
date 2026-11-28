@@ -245,3 +245,55 @@ Como o hostname completo não está disponível, ele não foi incluído na CSP. 
 - `f5f64e757c0743df48ffb667dfe60bf415ba70e7` — `fix: permitir endpoint exato de mensuração do Pixel na CSP`
 
 **Estado:** primeira origem liberada de forma restrita; segunda origem pendente de identificação completa; validação em produção ainda não realizada.
+
+
+## Atualização — 28/11/2026: integração GA4 + Meta Pixel, correções aplicadas
+
+O objetivo operacional foi reafirmado: manter GA4 e Meta Pixel funcionando, respeitando o consentimento de Analytics e Marketing configurado no site.
+
+### Alterações aplicadas na branch `main`
+
+#### 1. CSP em `_headers`
+
+- Mantida a origem Cloud Run exata: `https://mpc2-prod-29-is5qnl632q-uc.a.run.app`.
+- Adicionada a origem com wildcard restrito ao namespace regional de endpoints ECS observado: `https://*.ecs.us-east-1.on.aws`. Não foi liberado `*.on.aws` globalmente.
+- Adicionados `https://connect.facebook.net` e `https://www.googletagmanager.com` a `img-src`, para permitir os beacons auxiliares que haviam gerado avisos CSP.
+- As outras diretivas da política foram preservadas.
+
+**Observação de segurança:** o wildcard ECS autoriza subdomínios sob `ecs.us-east-1.on.aws` nessa região. Foi adotado como concessão delimitada para viabilizar a integração solicitada; não equivale a liberar todos os domínios AWS.
+
+#### 2. Robustez de carregamento em `js/analytics.js`
+
+- Separado o estado de configuração/fila do estado real de carregamento do script remoto GA4.
+- GA4 configura `gtag` e `config` uma única vez; o carregamento remoto passa a ter estados `idle/loading/loaded/failed`.
+- Se o download de `gtag.js` falhar, o estado permite nova tentativa em uma próxima mudança de consentimento, sem repetir `gtag('config')`.
+- Meta Pixel mantém `init` e `PageView` únicos; em falha de download do script, permite nova tentativa sem repetir esses comandos.
+- A revogação e concessão de consentimento continuam sendo enviadas às respectivas filas.
+
+#### 3. Cache em `index.html`
+
+- Atualizada a versão da URL do script para `js/analytics.js?v=20261128-analytics-retry-v2`, evitando reutilização da versão antiga em cache.
+
+### Commits desta etapa
+
+- `7d263acd9727998b9f5c236c6d5c77e16525f5fa` — retry seguro dos scripts GA4 e Meta Pixel.
+- `ab82f4bd7d5f1afef126bf626222ef8e0bbffb16` — CSP para endpoints auxiliares e beacons.
+- `ae34cb3a5c7b4df6f4f97ac23858652e02599505` — invalidação do cache do analytics.js.
+
+### Validação pendente em produção
+
+As alterações foram gravadas no GitHub; ainda não há confirmação de que o deploy de produção terminou nem evidência de teste pós-deploy. Após o deploy, validar em janela anônima:
+
+1. Abrir DevTools > Network, marcar Disable cache e limpar a lista.
+2. Apagar a preferência antiga somente para o teste com `localStorage.removeItem('mamasara_consent_v1')` e recarregar.
+3. Aceitar Analytics e Marketing.
+4. Confirmar `gtag/js?id=G-K12JZ0CMZP` com resposta de sucesso.
+5. Confirmar `google-analytics.com/g/collect` com `tid=G-K12JZ0CMZP` e evento `page_view`.
+6. Confirmar `connect.facebook.net/en_US/fbevents.js` com resposta de sucesso.
+7. Confirmar uma única chamada `facebook.com/tr/` com `id=928346779861349` e `ev=PageView`.
+8. Verificar se os dois endpoints auxiliares deixaram de ser bloqueados por CSP.
+9. Confirmar evento `page_view` no GA4 Tempo real/DebugView.
+
+Se os endpoints auxiliares responderem com erro HTTP da aplicação, isso já não será bloqueio CSP; registrar status e resposta para diagnóstico separado.
+
+**Status:** código e política atualizados; funcionamento ponta a ponta ainda depende do deploy e dos testes reais de Network/GA4.
