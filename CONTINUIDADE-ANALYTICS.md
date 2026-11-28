@@ -167,3 +167,44 @@ A ausência de `gtag/js` em uma captura anterior não basta para concluir falha:
 - Exemplos de beacon `googletagmanager.com/a?v=3&t=l`: https://whogetsmydata.com/scan/206705 e https://whogetsmydata.com/website/keter.com
 
 **Nota:** referências públicas de terceiros são indícios comparativos, não documentação oficial nem prova da origem exata das chamadas observadas nesta página.
+
+
+## Atualização — 28/11/2026: investigação dos bloqueios CSP de endpoints auxiliares
+
+### Evidência nova do Console
+
+O navegador reportou que o script remoto identificado como `928346779861349?v=2…`, linha 159, tentou executar `fetch` para:
+
+- `https://mpc2-prod-29-is5qnl632q-uc.a.run.app/events?cee=no`
+- `https://mm-b87d1f4….ecs.us-east-1.on.aws/events?cee=no`
+
+Ambas as chamadas foram bloqueadas pela diretiva `connect-src` atual. O texto do Console indica que o iniciador está associado ao código remoto do Pixel/Signals, e não a uma chamada explícita de `js/analytics.js` ou `js/main.js`.
+
+### Reavaliação da atribuição dos destinos
+
+- O primeiro host está sob `a.run.app`, infraestrutura Google Cloud Run. Isso identifica a infraestrutura de hospedagem, não o operador ou a finalidade exata do endpoint.
+- O segundo host está sob `ecs.us-east-1.on.aws`, infraestrutura AWS. O nome do host, isoladamente, não identifica o operador nem a finalidade.
+- Há registros públicos de endpoints `mpc*-prod-*.a.run.app/events?cee=no` e `*.ecs.us-east-1.on.aws/events?cee=no` em outros sites. São evidências comparativas de ocorrência, não documentação oficial que permita atribuir com certeza esses endpoints à Meta ou a um fornecedor específico.
+- A origem do script remoto aponta para o ecossistema de configuração/sinais do Pixel. Isso não prova que os destinos sejam infraestrutura própria da Meta.
+
+### Decisão técnica
+
+**Manter a CSP sem esses destinos por enquanto.**
+
+Não adicionar `*.ecs.us-east-1.on.aws` nem um curinga amplo para `a.run.app` em `connect-src`: isso autorizaria conexões a uma classe ampla de hosts externos não identificados.
+
+Os avisos indicam que essas chamadas auxiliares foram bloqueadas. Eles não demonstram, por si só, falha do evento principal `PageView`, que já foi observado anteriormente em `facebook.com/tr/` com o Pixel ID correto e sem duplicidade no teste de um carregamento.
+
+### O que falta para eliminar os avisos sem ampliar a CSP
+
+1. Identificar no Meta Events Manager/Configurações do Pixel se há algum recurso remoto de configuração automática, mensuração ou integração habilitado que esteja gerando essas chamadas.
+2. Se houver configuração documentada para desativar especificamente esse recurso, testar a desativação mantendo o Pixel e o PageView principal ativos.
+3. Repetir o teste com Network limpo e verificar se `facebook.com/tr/?id=928346779861349&ev=PageView` continua ocorrendo uma única vez.
+4. Se não houver opção documentada de desativação, decidir conscientemente entre manter os bloqueios (avisos esperados de CSP) ou autorizar somente os destinos exatos após identificação e aprovação de privacidade. Não usar curingas.
+
+### Estado da alteração
+
+- Nenhuma mudança em `_headers`, `js/analytics.js` ou `js/consent.js` foi feita por causa desses avisos.
+- A CSP permanece restritiva.
+- O diagnóstico não deve ser descrito como falha do PageView principal.
+- A origem e a finalidade final dos dois endpoints permanecem não confirmadas.
