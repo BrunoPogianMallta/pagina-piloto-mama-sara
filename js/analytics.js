@@ -49,12 +49,20 @@
         ad_user_data: 'denied',
         ad_personalization: 'denied'
       });
+      // Conceder antes do config evita que o page_view automático seja
+      // processado enquanto analytics_storage ainda está negado.
+      window.gtag('consent', 'update', {
+        analytics_storage: 'granted',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied'
+      });
       window.gtag('js', new Date());
       window.gtag('config', GA4_ID);
       gaConfigured = true;
+    } else {
+      updateGoogleConsent(true);
     }
-
-    updateGoogleConsent(true);
 
     if (gaScriptState === 'loading' || gaScriptState === 'loaded') return;
     gaScriptState = 'loading';
@@ -91,13 +99,14 @@
   function loadMarketing() {
     ensurePixelQueue();
 
+    // A concessão deve preceder init/track para que o PageView já nasça autorizado.
+    window.fbq('consent', 'grant');
+
     if (!pixelInitialized) {
       window.fbq('init', META_PIXEL_ID);
       window.fbq('track', 'PageView');
       pixelInitialized = true;
     }
-
-    window.fbq('consent', 'grant');
 
     // O snippet padrão inicia o download na primeira criação da fila.
     // Se falhar, permite nova tentativa sem repetir init ou PageView.
