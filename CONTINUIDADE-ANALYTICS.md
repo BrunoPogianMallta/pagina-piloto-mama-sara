@@ -208,3 +208,40 @@ Os avisos indicam que essas chamadas auxiliares foram bloqueadas. Eles não demo
 - A CSP permanece restritiva.
 - O diagnóstico não deve ser descrito como falha do PageView principal.
 - A origem e a finalidade final dos dois endpoints permanecem não confirmadas.
+
+
+## Atualização — 28/11/2026: liberação controlada de endpoint auxiliar do Pixel
+
+A cliente possui o Pixel criado em sua própria conta e foi considerada viável a autorização de chamadas auxiliares de mensuração associadas à integração.
+
+### Alteração aplicada em `_headers`
+
+Foi acrescentada à diretiva `connect-src` somente a origem exata:
+
+`https://mpc2-prod-29-is5qnl632q-uc.a.run.app`
+
+Nenhum curinga de Google Cloud Run ou AWS foi adicionado. As demais diretivas da CSP foram preservadas.
+
+### Endpoint AWS ainda pendente
+
+O registro do Console recebido exibe o segundo host truncado como:
+
+`mm-b87d1f4….ecs.us-east-1.on.aws`
+
+Como o hostname completo não está disponível, ele não foi incluído na CSP. Não substituir por `*.ecs.us-east-1.on.aws`: isso ampliaria a autorização para hosts não identificados.
+
+**Próximo passo:** obter no DevTools > Network > requisição bloqueada > Headers o hostname completo da URL do segundo endpoint. Após confirmar o host exato, avaliar sua inclusão individual em `connect-src`.
+
+### Validação pendente após deploy
+
+1. Aguardar o deploy da alteração em `_headers`.
+2. Recarregar o site com DevTools aberto e conferir a CSP efetivamente recebida na resposta do documento.
+3. Verificar se a chamada ao host Cloud Run deixou de ser bloqueada.
+4. Verificar se o PageView `facebook.com/tr/` continua sendo enviado uma única vez.
+5. Capturar o hostname completo do endpoint AWS e confirmar se continua bloqueado.
+
+### Commit
+
+- `f5f64e757c0743df48ffb667dfe60bf415ba70e7` — `fix: permitir endpoint exato de mensuração do Pixel na CSP`
+
+**Estado:** primeira origem liberada de forma restrita; segunda origem pendente de identificação completa; validação em produção ainda não realizada.
