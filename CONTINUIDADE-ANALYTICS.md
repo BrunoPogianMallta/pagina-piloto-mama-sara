@@ -1,0 +1,169 @@
+# Continuidade — auditoria GA4, Meta Pixel e CSP
+
+**Atualizado em:** 28/11/2026  
+**Repositório:** `BrunoPogianMallta/pagina-piloto-mama-sara`  
+**Branch analisada:** `main`
+
+## Identificadores
+
+- GA4: `G-K12JZ0CMZP`
+- Fluxo GA4: `16436177560`
+- Meta Pixel: `928346779861349`
+
+## Objetivo
+
+Diagnosticar a inicialização do GA4 e Meta Pixel após consentimento, investigar bloqueios CSP e evitar liberar origens externas sem comprovação de necessidade.
+
+## Arquivos inspecionados
+
+- `index.html`
+- `js/consent.js`
+- `js/analytics.js`
+- `js/main.js`
+- `js/boot.js`
+- `_headers`
+- `politicas.html`
+- `README.md`
+- `CHANGELOG.md`
+
+## Fluxo de consentimento confirmado no código
+
+### `js/consent.js`
+
+- Guarda a escolha em `localStorage`, chave `mamasara_consent_v1`.
+- Categorias opcionais: `analytics` e `marketing`.
+- “Aceitar todos” salva ambas como `true`.
+- Dispara `ms:consent-change` com o estado atualizado.
+- Expõe `window.MSConsent.get()`.
+
+### `js/analytics.js`
+
+- Registra listener de `ms:consent-change`.
+- Também lê `window.MSConsent.get()` durante a inicialização.
+- GA4 é inicializado apenas com `consent.analytics === true`.
+- Meta Pixel é inicializado apenas com `consent.marketing === true`.
+- O GA4 usa fila `dataLayer`/função `gtag`; o Pixel usa fila `fbq`.
+- O código marca `gaLoaded`/`pixelLoaded` antes de confirmar que o script remoto terminou de carregar. Se o script remoto falhar, não há tentativa automática de carregamento novamente nessa página.
+
+### `index.html`
+
+Os scripts são carregados com `defer`, nesta ordem:
+
+1. `js/consent.js`
+2. `js/analytics.js?v=20261128-analytics-cache-fix`
+3. `js/main.js?v=20261128-fix-selector`
+
+O script de consentimento cria o estado antes da execução do analytics; o analytics consulta o estado atual ao iniciar. A sequência não apresenta, por si só, uma corrida de inicialização.
+
+### `js/main.js`
+
+- Eventos analíticos são enviados a `gtag('event', ...)` somente se Analytics estiver autorizado.
+- Eventos de marketing são mapeados para `fbq('track', ...)` somente se Marketing estiver autorizado.
+- Mapeamento Meta: `order_open → ViewContent`, `order_submit_pix → Lead`, `checkout_card → InitiateCheckout`, `whatsapp_click → Contact`.
+- Não há chamadas explícitas aos endpoints `a.run.app` ou `ecs.us-east-1.on.aws` nesse arquivo.
+
+## CSP atual
+
+Em `_headers`:
+
+```text
+Content-Security-Policy:
+  default-src 'self';
+  base-uri 'self';
+  object-src 'none';
+  frame-ancestors 'none';
+  form-action 'self' https://www.facebook.com;
+  frame-src https://www.facebook.com;
+  img-src 'self' https://www.facebook.com;
+  font-src 'self';
+  style-src 'self';
+  script-src 'self' https://www.googletagmanager.com https://connect.facebook.net;
+  connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.facebook.com https://connect.facebook.net;
+  manifest-src 'self';
+  upgrade-insecure-requests
+```
+
+## Evidências reportadas pelo usuário em 28/11/2026
+
+### Meta Pixel PageView
+
+Teste feito com Preserve log desmarcado, Disable cache marcado, Network limpo e uma única recarga:
+
+- Uma requisição `tr` observada.
+- `id=928346779861349`
+- `ev=PageView`
+- `dl=https://janaluzastrologia.com.br/`
+
+Conclusão: não foi observada duplicidade do PageView nesse carregamento.
+
+### Estado JavaScript
+
+O Console retornou:
+
+- `gtag: 'function'`
+- `fbq: 'function'`
+- `dataLayerTipo: 'array'`
+- `dataLayer: Array(6)`
+- `consentimento: {…}`
+
+A presença de `gtag` e `fbq` não comprova, isoladamente, que os scripts remotos terminaram de carregar: ambas as funções são filas criadas pelo código local.
+
+### Bloqueios CSP
+
+O navegador reportou bloqueio de chamadas para:
+
+- `https://mpc2-prod-29-is5qnl632q-uc.a.run.app/events?cee=no`
+- `https://mm-b87d1f4….ecs.us-east-1.on.aws/events?cee=no`
+
+Essas origens não constam em `connect-src`. A busca nos arquivos do site não encontrou referências diretas a esses hosts.
+
+A origem do Console aponta para código remoto associado ao Meta Pixel (`928346779861349?v=2...`, linha 159), não para um arquivo local da landing page. Pesquisas públicas encontraram padrões semelhantes de `mpc*-prod-*.a.run.app/events` e `*.ecs.us-east-1.on.aws/events` em outros sites, em contextos de scripts auxiliares de mensuração e parâmetros CAPI. Isso torna provável que sejam chamadas auxiliares de código remoto do ecossistema de mensuração, mas não identifica conclusivamente o operador de cada endpoint.
+
+**Decisão:** não adicionar esses hosts à CSP sem identificar o serviço, sua finalidade e a necessidade funcional. Os bloqueios não provam falha do PageView principal do Pixel.
+
+### Google Tag Manager beacon
+
+Foi reportado bloqueio de imagem para:
+
+`https://www.googletagmanager.com/a?v=3&t=l&pid=...`
+
+A política atual não permite `www.googletagmanager.com` em `img-src`. O padrão `/a?v=3&t=l` aparece publicamente como beacon auxiliar de telemetria/tag do Google. Não é o endpoint padrão de coleta de eventos GA4 (`/g/collect`).
+
+**Decisão:** não ampliar `img-src` apenas para eliminar esse aviso sem demonstrar impacto funcional. O carregamento de `gtag.js` já está permitido em `script-src`.
+
+### Coleta GA4
+
+O usuário já compartilhou anteriormente uma URL de requisição no formato:
+
+`https://www.google-analytics.com/g/collect?v=2&tid=G-K12JZ0CMZP`
+
+Ela corresponde ao endpoint de coleta GA4 e ao Measurement ID configurado. Isso é evidência de que uma requisição de coleta foi gerada. Para comprovar entrega bem-sucedida, é necessário confirmar status/resposta da requisição ou evento no Tempo real/DebugView do GA4.
+
+A ausência de `gtag/js` em uma captura anterior não basta para concluir falha: a coleta deve ser avaliada pela requisição `g/collect` e pelo estado de consentimento correspondente.
+
+## Conclusões atuais
+
+1. A sequência local de consentimento e inicialização não apresenta falha evidente no código inspecionado.
+2. `gtag`/`fbq` são filas locais; não comprovam carregamento remoto.
+3. O Meta Pixel gerou um PageView único no teste reportado.
+4. Os endpoints auxiliares de eventos estão bloqueados pela CSP, mas não há evidência de que sejam necessários ao PageView principal.
+5. O beacon `googletagmanager.com/a?v=3&t=l` é distinto da coleta GA4 `google-analytics.com/g/collect`.
+6. Não foi feita alteração em `analytics.js`, `consent.js` ou `_headers` nesta investigação.
+
+## Próximas ações
+
+1. Confirmar no Network se `gtag.js?id=G-K12JZ0CMZP` termina com status de sucesso após consentimento Analytics.
+2. Confirmar a requisição `google-analytics.com/g/collect` e o parâmetro `tid=G-K12JZ0CMZP`, verificando status/resposta.
+3. Confirmar no GA4 Tempo real ou DebugView a chegada do evento `page_view`.
+4. Para Meta, preservar a CSP atual enquanto os endpoints auxiliares não forem identificados de forma conclusiva.
+5. Se for necessário rastrear a origem dos endpoints auxiliares com precisão, consultar no DevTools a coluna Initiator e a cadeia completa do request; o código local pesquisado não contém esses domínios.
+6. Não alterar a CSP para incluir hosts dinâmicos de terceiros apenas para silenciar mensagens do Console.
+
+## Referências públicas consultadas
+
+- Exemplo público de `mpc2-prod-*.a.run.app/events`: https://pulsedive.com/ioc-url/76701602/https_mpc2_prod_29_is5qnl632q_uc_a_run_app_events
+- Exemplo de `meta-capi-param-builder-clientjs` e endpoints auxiliares `ecs.us-east-1.on.aws`: https://whogetsmydata.com/website/enterslice.com
+- Exemplo de `mpc2-prod-*.a.run.app/events` em outro site: https://whogetsmydata.com/scan/135382
+- Exemplos de beacon `googletagmanager.com/a?v=3&t=l`: https://whogetsmydata.com/scan/206705 e https://whogetsmydata.com/website/keter.com
+
+**Nota:** referências públicas de terceiros são indícios comparativos, não documentação oficial nem prova da origem exata das chamadas observadas nesta página.
